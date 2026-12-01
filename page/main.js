@@ -40,7 +40,7 @@ let announced = "";
 let paused = false;
 let frozen = { part: 1, time: 0 };
 const sound = createSound();
-const slow = { frames: 0, time: 0, good: 0, lowered: 0 };
+const load = { frames: 0, heavy: 0, light: 0, lowered: 0, raised: 0 };
 
 createStage().then(
   (ready) => (stage = ready),
@@ -455,30 +455,29 @@ function drawWire({ panel, links, carries }, time) {
   }
 }
 
-// Draws less when the computer cannot keep up.
-function adjustQuality(elapsed) {
-  if (!stage || document.hidden || elapsed > 1) return (slow.frames = slow.time = 0);
-  slow.frames++;
-  slow.time += elapsed;
-  if (slow.frames < 60) return;
-  const average = slow.time / slow.frames;
-  slow.good = average < 0.02 ? slow.good + 1 : 0;
-  if (average > 0.028) {
+// Draws less when the graphics card cannot keep up. It looks at how long the drawing takes,
+// since the browser may show fewer frames for reasons that have nothing to do with it.
+function adjustQuality(cost) {
+  load.heavy = cost > 24 ? load.heavy + 1 : 0;
+  load.light = cost < 8 ? load.light + 1 : 0;
+  if (load.heavy >= 3) {
     stage.lower();
-    slow.lowered++;
-  } else if (slow.good >= 5 && slow.lowered > 0 && slow.lowered <= 3) {
+    load.lowered++;
+    load.heavy = 0;
+  } else if (load.light >= 4 && load.lowered > 0 && load.raised < 12) {
     stage.raise();
-    slow.lowered--;
-    slow.good = 0;
+    load.lowered--;
+    load.raised++;
+    load.light = 0;
   }
-  slow.frames = slow.time = 0;
 }
 
 function frame(clock) {
   const elapsed = (clock - (frame.last ?? clock)) / 1000;
   const seconds = paused ? 0 : Math.min(0.1, elapsed);
   frame.last = clock;
-  adjustQuality(elapsed);
+  const measuring = stage !== null && !document.hidden && ++load.frames % 45 === 0;
+  let cost = 0;
   if (!paused) frozen = { part: Math.min(1, (performance.now() - lastTickAt) / TICK_MS), time: clock };
   const { part, time } = frozen;
 
@@ -501,9 +500,14 @@ function frame(clock) {
         return { x, hp: screen.hp[i] };
       });
       const { view } = mode.panel.screens[side];
-      if (stage && seen(view)) screen.at = stage.draw(view, { players, motion: screen.motion, time: time / 1000 }) ?? screen.at;
+      if (!stage || !seen(view)) return;
+      const drawn = stage.draw(view, { players, motion: screen.motion, time: time / 1000, measuring });
+      if (!drawn) return;
+      screen.at = drawn.at;
+      cost += drawn.cost;
     });
   }
+  if (measuring) adjustQuality(cost);
   requestAnimationFrame(frame);
 }
 

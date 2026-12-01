@@ -81,7 +81,8 @@ function createSparks(scene) {
 
 // One scene drawn several times: each screen of the page poses the same two duelists.
 export async function createStage() {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setScissorTest(true);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -101,27 +102,33 @@ export async function createStage() {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const point = new THREE.Vector3();
 
+  const gl = renderer.getContext();
+  const pixel = new Uint8Array(4);
   let quality = 1;
   return {
-    // First fewer pixels, then no shadows, then fewer pixels still.
+    // Shadows go first. Fewer pixels, which blur the picture, only come after.
     lower() {
-      if (quality === 1) quality = 0.75;
-      else if (key.castShadow) key.castShadow = false;
-      else quality = Math.max(0.35, quality * 0.75);
+      if (key.castShadow) key.castShadow = false;
+      else quality = Math.max(0.5, quality - 0.1);
     },
     // A single hiccup should not make the picture worse for good.
     raise() {
-      if (!key.castShadow && quality >= 0.75) key.castShadow = true;
-      else quality = Math.min(1, quality / 0.75);
+      if (quality < 1) quality = Math.min(1, quality + 0.1);
+      else key.castShadow = true;
     },
-    draw(canvas, { players, motion, time }) {
+    draw(canvas, { players, motion, time, measuring }) {
       const scale = Math.min(devicePixelRatio, 2) * quality;
       const width = Math.round(canvas.clientWidth * scale);
       const height = Math.round(canvas.clientHeight * scale);
       if (width === 0 || height === 0) return null;
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       const size = renderer.domElement;
-      if (size.width !== width || size.height !== height) renderer.setSize(width, height, false);
+      // Only ever grows. Resizing for each screen would cost more than drawing it.
+      if (size.width < width || size.height < height) {
+        renderer.setSize(Math.max(size.width, width), Math.max(size.height, height), false);
+      }
+      renderer.setViewport(0, 0, width, height);
+      renderer.setScissor(0, 0, width, height);
 
       // Frames both duelists, and opens up when they walk apart.
       const [left, right] = players.map((player) => toWorld(player.x));
@@ -139,10 +146,14 @@ export async function createStage() {
         pose({ ...motion[i], time: time + i * 1.3, x: toWorld(players[i].x), hp: players[i].hp, facing: i === 0 ? 1 : -1 });
         sparks[i](toWorld(players[i].x), i === 0 ? 1 : -1, motion[i].flash);
       });
+      const start = performance.now();
       renderer.render(scene, camera);
-      canvas.getContext("2d").drawImage(renderer.domElement, 0, 0);
+      // Reading a pixel waits for the graphics card to finish.
+      if (measuring) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const cost = performance.now() - start;
+      canvas.getContext("2d").drawImage(size, 0, size.height - height, width, height, 0, 0, width, height);
       // Where each duelist is across the picture, from 0 to 1.
-      return [left, right].map((x) => point.set(x, 1.2, 0).project(camera).x / 2 + 0.5);
+      return { cost, at: [left, right].map((x) => point.set(x, 1.2, 0).project(camera).x / 2 + 0.5) };
     },
   };
 }
