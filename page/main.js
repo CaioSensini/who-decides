@@ -1,4 +1,4 @@
-import { createState, IDLE, MAX_HP, step } from "../src/game.js";
+import { createState, GAP, IDLE, MAX_HP, step } from "../src/game.js";
 import { createGuest, createHost } from "../src/host.js";
 import { createLink } from "../src/link.js";
 import { createLockstep } from "../src/lockstep.js";
@@ -499,6 +499,9 @@ function frame(clock) {
         motion.fall = screen.hp[i] > 0 ? 0 : motion.fall + seconds;
         return { x, hp: screen.hp[i] };
       });
+      // A correction still gliding must not draw one inside the other.
+      const overlap = GAP - (players[1].x - players[0].x);
+      if (overlap > 0) players.forEach((player, i) => (player.x += (i === 0 ? -overlap : overlap) / 2));
       const { view } = mode.panel.screens[side];
       if (!stage || !seen(view)) return;
       const drawn = stage.draw(view, { players, motion: screen.motion, time: time / 1000, measuring });

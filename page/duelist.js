@@ -2,6 +2,8 @@ import * as THREE from "./vendor/three.js";
 
 const HEIGHT = 1.85;
 const FLASH_TIME = 0.3;
+const BLADE = 1.005;
+const CHEST = 0.16;
 
 // Limb directions, with the duelist facing +x and its right side on +z.
 // Each limb has a direction on guard, winding up and at full lunge.
@@ -134,7 +136,8 @@ export function createDuelist(source, color) {
     limb.bone.updateWorldMatrix(false, true);
   };
 
-  function pose({ x, hp, facing, walk, time, swing, flash, fall }) {
+  // `distance` is how far the other duelist is, or Infinity when there is nobody standing.
+  function pose({ x, hp, facing, walk, time, swing, flash, fall, distance }) {
     const alive = hp > 0;
     root.position.set(x, 0, 0);
     root.rotation.y = 0;
@@ -144,16 +147,18 @@ export function createDuelist(source, color) {
 
     const down = alive ? 0 : between(fall, 0, 0.75);
 
-    // Winds up, thrusts fast and comes back slowly.
-    const windup = alive ? between(swing, 0, 0.08) * (1 - between(swing, 0.08, 0.17)) : 0;
-    const thrust = alive ? between(swing, 0.08, 0.19) * (1 - between(swing, 0.28, 0.6)) : 0;
+    // Winds up, thrusts fast and comes back slowly. The sword is out while the lunge can hit,
+    // from 0.25 to 0.4 seconds. Up close the lunge is shorter.
+    const windup = alive ? between(swing, 0, 0.12) * (1 - between(swing, 0.14, 0.22)) : 0;
+    const thrust = alive ? between(swing, 0.15, 0.25) * (1 - between(swing, 0.4, 0.68)) : 0;
+    const stretch = thrust * Math.min(1, Math.max(0.3, (distance - 0.95) / 1.05));
     const breath = Math.sin(time * 2.1) * 0.022;
     const stride = Math.sin(walk * 0.9) * 0.24 * (1 - thrust);
     const recoil = alive ? Math.max(0, 1 - flash / FLASH_TIME) ** 2 : 0;
 
     for (const limb of limbs) {
       const [guard, wind, lunge] = limb.directions;
-      b.copy(guard).multiplyScalar(1 - Math.max(windup, thrust)).addScaledVector(wind, windup * (1 - thrust)).addScaledVector(lunge, thrust);
+      b.copy(guard).multiplyScalar(1 - Math.max(windup, stretch)).addScaledVector(wind, windup * (1 - stretch)).addScaledVector(lunge, stretch);
       if (limb.name === "Spine" || limb.name === "Spine1") b.x += breath - recoil * 0.28;
       if (limb.name === "Neck") b.x -= recoil * 0.3;
       if (limb.name === "RightForeArm") b.y += breath * 2 + recoil * 0.3;
@@ -168,7 +173,7 @@ export function createDuelist(source, color) {
     const right = bones.RightFoot.getWorldPosition(a).y;
     const left = bones.LeftFoot.getWorldPosition(b).y;
     body.position.y = ankle - Math.min(right, left);
-    body.position.x = thrust * 0.2 - windup * 0.05 - recoil * 0.08;
+    body.position.x = stretch * 0.2 - windup * 0.05 - recoil * 0.08;
 
     body.rotation.z = down * (Math.PI / 2 - 0.04);
     body.position.x += down * 0.4;
@@ -176,8 +181,17 @@ export function createDuelist(source, color) {
     root.updateMatrixWorld(true);
 
     const hand = bones.RightHand.getWorldPosition(a).lerp(bones.RightHandMiddle1.getWorldPosition(b), 0.6);
+    const handX = hand.x;
     sword.position.copy(body.worldToLocal(hand));
     b.set(1, 0.36 + breath * 2 + windup * 0.12 - thrust * 0.34 + recoil * 0.2, -0.05).normalize();
+    // The blade never goes through the other duelist: on guard it is raised, and in a lunge
+    // it stops at the chest, as a foil that bends.
+    const room = Math.max(0.12, distance - CHEST - (handX - x));
+    const raised = b.x * BLADE > room ? Math.min(b.x, room / BLADE) : b.x;
+    const level = b.x + (raised - b.x) * (1 - thrust);
+    b.set(level, Math.sqrt(Math.max(0, 1 - level * level)) * Math.sign(b.y || 1), b.z).normalize();
+    const length = Math.min(1, Math.max(0.35, (room + 0.05) / (b.x * BLADE)));
+    sword.scale.y = alive ? length : 1;
     b.lerp(a.set(-0.06, 0.75, 0.65), down).normalize();
     sword.quaternion.setFromUnitVectors(UP, b);
 

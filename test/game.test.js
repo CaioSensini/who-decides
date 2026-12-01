@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createState, GAP, IDLE, MAX_HP, REACH, RECOVERY, step, WIDTH, WINDUP } from "../src/game.js";
+import { ACTIVE, createState, GAP, IDLE, MAX_HP, REACH, RECOVERY, step, WIDTH, WINDUP } from "../src/game.js";
 import { scriptedPlayer } from "./helpers.js";
 
 const HIT = { move: 0, hit: true };
@@ -23,7 +23,7 @@ test("the same inputs give the same game", () => {
 });
 
 test("step does not change the state it receives", () => {
-  const state = at(50, 55);
+  const state = at(50, 60);
   const before = structuredClone(state);
   step(state, [{ move: 1, hit: true }, HIT]);
   assert.deepEqual(state, before);
@@ -37,7 +37,7 @@ test("a lunge lands after the windup, within reach", () => {
 });
 
 test("a lunge out of reach misses", () => {
-  const after = run(at(50, 51 + REACH), [HIT, IDLE], ...wait(WINDUP + RECOVERY));
+  const after = run(at(50, 51 + REACH), [HIT, IDLE], ...wait(WINDUP + ACTIVE + RECOVERY));
   assert.equal(after.players[1].hp, MAX_HP);
 });
 
@@ -48,34 +48,73 @@ test("stepping back in time dodges the lunge", () => {
 });
 
 test("holding the key does not lunge faster", () => {
-  let state = at(50, 55);
+  let state = at(20, 80);
   const swings = [];
   for (let i = 0; i < 40; i++) {
     state = step(state, [HIT, IDLE]);
     if (state.swings[0]) swings.push(i);
   }
-  assert.deepEqual(swings, [0, 13, 26, 39]);
+  assert.deepEqual(swings, [0, 16, 32]);
 });
 
-test("a fencer cannot walk while winding up, and can while recovering", () => {
-  const winding = run(at(50, 80), [HIT, IDLE], [RIGHT, IDLE], [RIGHT, IDLE]);
-  assert.equal(winding.players[0].x, 50);
-  assert.equal(run(winding, [RIGHT, IDLE], [RIGHT, IDLE]).players[0].x, 52);
+test("a fencer cannot walk while lunging, and can while recovering", () => {
+  const lunging = run(at(50, 80), [HIT, IDLE], ...Array(WINDUP + ACTIVE - 1).fill([RIGHT, IDLE]));
+  assert.equal(lunging.players[0].x, 50);
+  assert.equal(run(lunging, [RIGHT, IDLE], [RIGHT, IDLE]).players[0].x, 52);
 });
 
-test("a hit pushes back, but not off the line", () => {
-  const push = (a, b) => run(at(a, b), [HIT, IDLE], ...wait(WINDUP)).players[1].x;
-  assert.equal(push(50, 55), 58);
-  assert.equal(push(94, WIDTH), WIDTH);
+test("a hit pushes back, and at the end of the line the attacker is pushed instead", () => {
+  const push = (a, b) => run(at(a, b), [HIT, IDLE], ...wait(WINDUP)).players.map(({ x }) => x);
+  assert.deepEqual(push(50, 60), [50, 64]);
+  assert.deepEqual(push(90, WIDTH - 1), [87, WIDTH]);
+  assert.deepEqual(push(90, WIDTH), [86, WIDTH]);
+});
+
+test("walking into a sword that is still out counts, and only once", () => {
+  const walkIn = run(at(50, 51 + REACH), [HIT, IDLE], ...wait(WINDUP), [IDLE, LEFT]);
+  const { hp } = walkIn.players[1];
+  assert.ok(hp < MAX_HP);
+  assert.equal(run(walkIn, ...Array(6).fill([IDLE, LEFT])).players[1].hp, hp);
+  const late = run(at(50, 51 + REACH), [HIT, IDLE], ...wait(WINDUP + ACTIVE - 1), [IDLE, LEFT]);
+  assert.equal(late.players[1].hp, MAX_HP);
+});
+
+test("whatever the keys, nobody leaves the line, overlaps or gains health", () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const press = [scriptedPlayer(seed), scriptedPlayer(seed + 1)];
+    let state = createState(seed);
+    for (let i = 0; i < 400; i++) {
+      const next = step(state, press.map((player) => player()));
+      const [a, b] = next.players;
+      assert.ok(a.x >= 0 && b.x <= WIDTH && b.x - a.x >= GAP, JSON.stringify([seed, state, next]));
+      next.players.forEach((player, p) => {
+        assert.ok(player.hp >= 0 && player.hp <= state.players[p].hp && Number.isInteger(player.x));
+      });
+      state = next;
+    }
+  }
+});
+
+test("both fencers are treated alike", () => {
+  const flip = ({ players, swings }) => ({ swings: swings.toReversed(), players: players.map(({ x, hp, busy }) => ({ x: WIDTH - x, hp, busy })).toReversed() });
+  const press = [scriptedPlayer(1), scriptedPlayer(4)];
+  let state = createState(7);
+  let mirror = createState(7);
+  for (let i = 0; i < 400 && state.players.every(({ hp }) => hp > 40); i++) {
+    const inputs = press.map((player) => player());
+    state = step(state, inputs);
+    mirror = step(mirror, inputs.toReversed().map(({ move, hit }) => ({ move: -move || 0, hit })));
+    assert.deepEqual(flip(mirror), { swings: state.swings, players: state.players });
+  }
 });
 
 test("both can hit in the same tick, whoever is listed first", () => {
-  const after = run(at(50, 55, 1), [HIT, HIT], ...wait(WINDUP));
+  const after = run(at(50, 60, 1), [HIT, HIT], ...wait(WINDUP));
   assert.deepEqual(after.players.map((p) => p.hp), [0, 0]);
 });
 
 test("being hit cancels the lunge", () => {
-  const after = run(at(50, 55), [HIT, IDLE], [IDLE, HIT], ...wait(WINDUP + RECOVERY));
+  const after = run(at(50, 60), [HIT, IDLE], [IDLE, HIT], ...wait(WINDUP + ACTIVE + RECOVERY));
   assert.equal(after.players[0].hp, MAX_HP);
   assert.ok(after.players[1].hp < MAX_HP);
 });

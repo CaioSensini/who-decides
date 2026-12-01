@@ -142,8 +142,9 @@ export async function createStage() {
       camera.lookAt(middle, 1.14, 0);
       camera.updateProjectionMatrix();
 
+      const apart = players.some(({ hp }) => hp === 0) ? Infinity : right - left;
       duelists.forEach(({ pose }, i) => {
-        pose({ ...motion[i], time: time + i * 1.3, x: toWorld(players[i].x), hp: players[i].hp, facing: i === 0 ? 1 : -1 });
+        pose({ ...motion[i], time: time + i * 1.3, x: toWorld(players[i].x), hp: players[i].hp, facing: i === 0 ? 1 : -1, distance: apart });
         sparks[i](toWorld(players[i].x), i === 0 ? 1 : -1, motion[i].flash);
       });
       const start = performance.now();
