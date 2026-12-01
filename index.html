@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="description" content="The same duel in lockstep, rollback and host. Watch, break it, or play it yourself.">
+<title>Who decides?</title>
+<link rel="canonical" href="https://sheeparcadegames.com/who-decides/">
+<meta property="og:title" content="Who decides?">
+<meta property="og:description" content="The same duel in lockstep, rollback and host. Watch, break it, or play it yourself.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://sheeparcadegames.com/who-decides/page/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="page/mark.svg" type="image/svg+xml">
+<link rel="preload" href="page/fonts/archivo-800-wdth125-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page/style.css">
+</head>
+<body>
+<header class="top">
+<a class="brand" href="https://sheeparcadegames.com/"><img src="page/mark.svg" width="34" height="34" alt="">Sheep Arcade</a>
+<nav data-label="sections"><a href="#lockstep">Lockstep</a><a href="#rollback">Rollback</a><a href="#host">Host</a><a href="#choose" data-text="chooseNav"></a><a href="#compare" data-text="compareNav"></a></nav>
+<button id="lang" class="link" type="button"></button>
+</header>
+
+<div class="intro" id="top">
+<div><h1 data-text="title"></h1><p class="lead" data-text="lead"></p></div>
+<ol class="steps">
+<li><b data-text="step1"></b><span data-text="step1What"></span></li>
+<li><b data-text="step2"></b><span data-text="step2What"></span></li>
+<li><b data-text="step3"></b><span data-text="step3What"></span></li>
+</ol>
+</div>
+
+<div class="dock">
+<label class="switch"><input id="play" type="checkbox" role="switch"><i></i><span data-text="play"></span></label>
+<fieldset id="pick" class="segments"><legend data-text="pick"></legend>
+<label><input type="radio" name="mode" value="lockstep" checked><span>Lockstep</span></label>
+<label><input type="radio" name="mode" value="rollback"><span>Rollback</span></label>
+<label><input type="radio" name="mode" value="host"><span>Host</span></label>
+</fieldset>
+<label class="slider" for="delay"><span data-text="delay"></span><input id="delay" type="range" min="0" max="500" step="50" value="150"><output id="delayOut" for="delay">150 ms</output></label>
+<label class="switch bug"><input id="break" type="checkbox" role="switch"><i></i><span data-text="break"></span></label>
+<div class="tools">
+<div class="sound" id="sound">
+<button id="mute" class="icon" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="body" d="M3 9h4l6-5v16l-6-5H3z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="cross" d="m16.5 9 6 6m0-6-6 6"/></svg></button>
+<input id="volume" type="range" min="0" max="100" step="5" value="60" data-label="volume">
+</div>
+<button id="pause" class="icon" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="go" d="M7 3.5 20 12 7 20.5z"/></svg></button>
+<button id="restart" class="icon" type="button" data-label="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button>
+</div>
+</div>
+
+<div class="help" id="help">
+<p class="keysHelp"><kbd>A</kbd><kbd>D</kbd> <span data-text="or"></span> <kbd>←</kbd><kbd>→</kbd> <span data-text="toWalk"></span></p>
+<p class="keysHelp"><kbd data-text="space"></kbd> <span data-text="orClick"></span></p>
+<p class="touchHelp" data-text="touch"></p>
+<p data-text="playTip"></p>
+<fieldset id="role" class="segments small"><legend data-text="role"></legend><b aria-hidden="true" data-text="role"></b>
+<label><input type="radio" name="role" value="host" checked><span data-text="roleHost"></span></label>
+<label><input type="radio" name="role" value="guest"><span data-text="roleGuest"></span></label>
+</fieldset>
+</div>
+<p id="noGl" class="notice" data-text="noGl" hidden></p>
+
+<main id="modes"></main>
+
+<section id="choose">
+<h2 data-text="chooseTitle"></h2>
+<p class="lead" data-text="chooseLead"></p>
+<ol id="questions"></ol>
+<aside><h3 data-text="familyTitle"></h3><p data-text="family1"></p><p data-text="family2"></p></aside>
+</section>
+
+<section id="compare">
+<h2 data-text="compareTitle"></h2>
+<p class="lead" data-text="compareLead"></p>
+<div class="scroll"><table>
+<thead><tr><td></td><th scope="col">Lockstep</th><th scope="col">Rollback</th><th scope="col">Host</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</section>
+
+<section id="words">
+<h2 data-text="wordsTitle"></h2>
+<dl id="glossary"></dl>
+</section>
+
+<footer><p data-text="footer"></p><p><a href="https://github.com/CaioSensini/who-decides" data-text="source"></a></p></footer>
+
+<div id="pad" aria-hidden="true">
+<button type="button" data-key="ArrowLeft">←</button>
+<button type="button" data-key="ArrowRight">→</button>
+<button type="button" class="strike" data-key="Space" data-text="hit"></button>
+</div>
+
+<template id="screen">
+<figure class="screen">
+<div class="frame">
+<canvas class="view"></canvas>
+<div class="hud">
+<div class="life blue"><p><b data-text="blueName"></b><span class="num"></span></p><div class="meter"><i class="lost"></i><i class="left"></i></div></div>
+<div class="score"></div>
+<div class="life orange"><p><span class="num"></span><b data-text="orangeName"></b></p><div class="meter"><i class="lost"></i><i class="left"></i></div></div>
+</div>
+<div class="pops"></div>
+<div class="banner" hidden><strong></strong><button type="button" data-text="again"></button></div>
+</div>
+<figcaption><span class="who"></span><span class="tick"></span></figcaption>
+</figure>
+</template>
+
+<template id="mode">
+<section class="mode">
+<header><span class="number"></span><div><h2></h2><p class="what"></p></div></header>
+<p class="like"></p>
+<div class="stage"></div>
+<p class="status" role="status"></p>
+<dl class="facts">
+<div><dt data-text="factKey"></dt><dd class="factKey"></dd></div>
+<div><dt data-text="factSpeed"></dt><dd class="factSpeed"></dd></div>
+<div><dt data-text="factBug"></dt><dd class="factBug"></dd></div>
+</dl>
+<div class="why">
+<article><h3 data-text="delayTitle"></h3><p class="whyDelay"></p></article>
+<article><h3 data-text="bugTitle"></h3><p class="whyBug"></p></article>
+<article class="when"><h3 data-text="whenTitle"></h3><p class="whenText"></p></article>
+</div>
+</section>
+</template>
+<script type="module" src="page/main.js"></script>
+</body>
+</html>

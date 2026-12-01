@@ -1,0 +1,11 @@
+{
+  "name": "who-decides",
+  "private": true,
+  "description": "The same duel in lockstep, rollback and host",
+  "license": "MIT",
+  "author": "Caio Sensini",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
