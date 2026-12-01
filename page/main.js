@@ -9,10 +9,9 @@ import { createSound } from "./sound.js";
 import { TEXT } from "./text.js";
 
 const TICK_MS = 50;
-const INPUT_DELAY = 3;
-const ROLLBACK_DELAY = 2;
 const MAX_GUESS = 12;
-const GLIDE = 0.09;
+const PUSH_GLIDE = 0.09;
+const CORRECTION_SPEED = 8;
 const COUNTDOWN = 28;
 const HIT_BUFFER = 3;
 const PAN = [-0.35, 0.35];
@@ -77,27 +76,34 @@ const panels = Object.fromEntries(
   }),
 );
 
+// For how many ticks each way holds your key on a trip of `delay` ticks.
+// Lockstep holds it for the whole trip, so it never stops to wait.
+// Rollback leaves at most 2 ticks to guess: more than that and the corrections take over the fight.
+const HOLD = {
+  lockstep: (delay) => Math.max(3, delay),
+  rollback: (delay) => Math.max(2, delay - 2),
+  host: () => 0,
+};
+
 // The planted bug: one side picks the damage with Math.random.
 const buggyStep = (state, inputs) =>
   step(broken ? { ...state, seed: Math.floor(Math.random() * 2 ** 32) } : state, inputs);
 
 // Side 0 is always blue and side 1 orange. Blue sends through `right` and orange through `left`.
 const CREATE = {
-  lockstep: ({ right, left }) => [
-    createLockstep({ me: 0, seed, inputDelay: INPUT_DELAY, outgoing: right, incoming: left }),
-    createLockstep({ me: 1, seed, inputDelay: INPUT_DELAY, outgoing: left, incoming: right, advance: buggyStep }),
+  lockstep: ({ right, left }, inputDelay) => [
+    createLockstep({ me: 0, seed, inputDelay, outgoing: right, incoming: left }),
+    createLockstep({ me: 1, seed, inputDelay, outgoing: left, incoming: right, advance: buggyStep }),
   ],
-  rollback: ({ right, left }) => [
-    createRollback({ me: 0, seed, inputDelay: ROLLBACK_DELAY, maxGuess: MAX_GUESS, outgoing: right, incoming: left }),
-    createRollback({ me: 1, seed, inputDelay: ROLLBACK_DELAY, maxGuess: MAX_GUESS, outgoing: left, incoming: right, advance: buggyStep }),
+  rollback: ({ right, left }, inputDelay) => [
+    createRollback({ me: 0, seed, inputDelay, maxGuess: MAX_GUESS, outgoing: right, incoming: left }),
+    createRollback({ me: 1, seed, inputDelay, maxGuess: MAX_GUESS, outgoing: left, incoming: right, advance: buggyStep }),
   ],
-  host: ({ right, left }, blueHosts) =>
+  host: ({ right, left }, _, blueHosts) =>
     blueHosts
       ? [createHost({ me: 0, seed, outgoing: right, incoming: left, advance: buggyStep }), createGuest({ seed, outgoing: left, incoming: right })]
       : [createGuest({ seed, outgoing: right, incoming: left }), createHost({ me: 1, seed, outgoing: left, incoming: right, advance: buggyStep })],
 };
-const HOLD = { lockstep: INPUT_DELAY, rollback: ROLLBACK_DELAY, host: 0 };
-
 const still = () => ({ walk: 0, swing: 9, flash: 9, fall: 0 });
 
 function createScreen({ state }) {
@@ -106,6 +112,7 @@ function createScreen({ state }) {
     after: state,
     hp: state.players.map(({ hp }) => hp),
     from: state.players.map(({ x }) => x),
+    pushed: [0, 0],
     off: [0, 0],
     swungAt: [0, 0],
     motion: [still(), still()],
@@ -127,7 +134,7 @@ function restart() {
   reference = createState(seed);
   modes = (playing ? [chosen("mode")] : IDS).map((id) => {
     const links = { right: createLink(delay), left: createLink(delay) };
-    const sides = CREATE[id](links, blueHosts);
+    const sides = CREATE[id](links, HOLD[id](delay), blueHosts);
     const carries = { right: "keysMsg", left: "keysMsg" };
     if (id === "host") carries[blueHosts ? "right" : "left"] = "stateMsg";
     return { id, links, sides, carries, delay, blueHosts, panel: panels[id], seen: new Map(), split: null, screens: sides.map(createScreen) };
@@ -237,12 +244,14 @@ function updateScreen({ state, settled = state, latest = [state] }, screen, ui, 
     screen.from = state.players.map(({ x }) => x);
     return;
   }
+  const hurt = state.players.some(({ hp }, p) => hp < screen.before.players[p].hp);
   state.players.forEach((player, p) => {
     // A lunge found while redoing ticks is drawn once, even if those ticks are redone again.
+    // It is drawn from the moment it is already in, so the sword touches when the hit lands.
     const swung = latest.filter(({ swings, tick }) => swings[p] && tick > screen.swungAt[p]).at(-1);
     if (swung) {
       screen.swungAt[p] = swung.tick;
-      screen.motion[p].swing = 0;
+      screen.motion[p].swing = ((state.tick - swung.tick) * TICK_MS) / 1000;
       if (heard) sound.play("lunge", PAN[p]);
     }
     // Health only changes on screen once there is no guess in it, so it never goes back up.
@@ -257,8 +266,10 @@ function updateScreen({ state, settled = state, latest = [state] }, screen, ui, 
     // Nobody walks more than one step per tick. More than that is a push or a correction, and it glides.
     const from = screen.before.players[p].x;
     const jumped = Math.abs(player.x - from) > 1;
-    if (jumped) screen.off[p] += from - player.x;
-    screen.from[p] = jumped ? player.x : from;
+    // In a correction, the step of this tick is still drawn as a step.
+    const start = jumped ? player.x - (hurt ? 0 : Math.sign(player.x - from)) : from;
+    screen[hurt ? "pushed" : "off"][p] += from - start;
+    screen.from[p] = start;
   });
   showLives(ui, screen);
 }
@@ -385,15 +396,12 @@ function showStatus(mode) {
   const t = TEXT[lang];
   const { id, panel, sides } = mode;
   const ms = mode.delay * TICK_MS;
-  const hold = HOLD[id] * TICK_MS;
+  const hold = HOLD[id](mode.delay) * TICK_MS;
   const slowest = Math.min(...sides.map(({ state }) => state.tick));
   const empty = now > 40 && slowest === 0;
-  // Lockstep runs inputDelay + 1 ticks for each trip when the trip is longer than the hold.
-  const speed = id === "lockstep" && ms > hold ? Math.round((100 * (INPUT_DELAY + 1)) / (mode.delay + 1)) : 100;
 
   let text = t.agree;
   if (id === "rollback") text = t.redone(...sides.map(({ redone }) => redone));
-  if (speed < 100) text = t.wait(speed);
   if (broken && id === "host") text = t.healed;
   if (mode.split !== null) text = t.split(mode.split);
   if (empty) text = t.empty;
@@ -403,12 +411,10 @@ function showStatus(mode) {
   const bug = mode.split !== null ? "split" : broken ? "planted" : "none";
   setText(panel.whyDelay, t.why[id].delay(ms, hold));
   setText(panel.whyBug, t.why[id].bug[bug] ?? t.why[id].bug.none);
-  const key = id === "lockstep" ? Math.max(ms, hold) : hold;
   const hostKey = playing ? (mode.blueHosts ? t.atOnce : t.ms(ms * 2)) : t.hostKey(ms * 2);
-  setText(panel.factKey, id === "host" ? hostKey : t.ms(key));
-  setText(panel.factSpeed, `${speed}%`);
+  setText(panel.factKey, id === "host" ? hostKey : t.ms(hold));
+  setText(panel.factSpeed, "100%");
   setText(panel.factBug, id === "host" ? t.staysSame : t.splits);
-  panel.factSpeed.classList.toggle("bad", speed < 100);
   panel.factBug.classList.toggle("bad", mode.split !== null);
 
   panel.screens.forEach((ui, side) => setText(ui.tick, `${t.tick} ${sides[side].state.tick}`));
@@ -489,8 +495,10 @@ function frame(clock) {
     if (seen(mode.panel.wire)) drawWire(mode, now - 1 + part);
     mode.screens.forEach((screen, side) => {
       const players = screen.after.players.map((player, i) => {
-        screen.off[i] *= Math.exp(-seconds / GLIDE);
-        const x = screen.from[i] + (player.x - screen.from[i]) * part + screen.off[i];
+        screen.pushed[i] *= Math.exp(-seconds / PUSH_GLIDE);
+        // A correction is slow on purpose, or the opponent would seem to run.
+        screen.off[i] -= Math.sign(screen.off[i]) * Math.min(Math.abs(screen.off[i]), seconds * CORRECTION_SPEED);
+        const x = screen.from[i] + (player.x - screen.from[i]) * part + screen.off[i] + screen.pushed[i];
         const motion = screen.motion[i];
         motion.walk += Math.abs(x - (motion.x ?? x));
         motion.x = x;

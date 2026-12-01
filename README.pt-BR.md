@@ -36,12 +36,14 @@ outro. Mas nem todo jogo de lockstep pode virar rollback: refazer o passado é r
 vários ticks no tempo de um, e mil unidades pesam demais para isso.
 
 Lockstep puro não remove o atraso: ele segura a sua tecla por alguns ticks, para
-dar tempo de a outra chegar. Aqui são 3 ticks, 150 ms. Se a viagem demora mais do
-que isso, a luta fica lenta para os dois. Quem esconde o atraso é o rollback.
+dar tempo de a outra chegar. Aqui são 3 ticks, 150 ms, ou a viagem inteira quando
+ela é maior. Se uma tecla demora mais do que isso, os dois param e esperam. Quem
+esconde o atraso é o rollback.
 
 O rollback às vezes erra o chute, e dá para fazer isso aparecer menos. Aqui a sua
-tecla é segurada por 2 ticks, então numa viagem de até 100 ms não há o que chutar.
-Acima disso, o adversário desliza para o lugar certo em vez de pular, e a vida só
+tecla é segurada por 2 ticks, então numa viagem de até 100 ms não há o que chutar, e
+por mais ticks quando a viagem passa de 200 ms, para nunca chutar mais de 2.
+Acima de 100 ms, o adversário desliza para o lugar certo em vez de pular, e a vida só
 cai quando as duas teclas chegaram, então nunca volta atrás.
 
 E os dois lados têm que chegar exatamente no mesmo resultado. Um `Math.random()`

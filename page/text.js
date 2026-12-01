@@ -55,7 +55,6 @@ export const TEXT = {
     },
     agree: "Both screens agree.",
     redone: (blue, orange) => `Both screens agree on everything that has arrived. Ticks redone: ${blue} on blue, ${orange} on orange.`,
-    wait: (speed) => `Both screens agree, but the fight is running at ${speed}% speed.`,
     split: (tick) => `The screens split at tick ${tick}. They will not meet again on their own.`,
     healed: "Both screens agree, even with the bug: only the host computes.",
     empty: "Stopped: one side is not receiving anything.",
@@ -80,9 +79,9 @@ export const TEXT = {
         delay: (ms, hold) =>
           ms === 0
             ? `There is no trip to wait for, but your key still takes ${hold} ms to act. Lockstep always holds it, on both sides.`
-            : ms <= hold
+            : ms <= 150
               ? `Your key takes ${hold} ms to act, whether the trip takes 50 or ${hold}. Lockstep holds it on purpose, so the other player's key has time to arrive. That is why neither screen falls behind the other.`
-              : `The trip takes ${ms} ms and lockstep only holds keys for ${hold}. No side can compute a moment without both keys, so both stop and wait. The delay turned into slowness, the same for both players.`,
+              : `The trip takes ${ms} ms, so lockstep holds your key for ${hold}, on both sides. The fight keeps its speed and you pay with a key that answers late. If a key took longer than that, both screens would stop and wait for it.`,
         bug: {
           none: "Both sides compute the whole fight, so both have to reach exactly the same result. Plant the bug and watch what happens at the next hit.",
           planted: "Orange's side now picks the damage with Math.random(). Nothing shows until the next hit, when each side will compute its own damage.",
@@ -93,7 +92,7 @@ export const TEXT = {
         delay: (ms, hold) =>
           ms <= hold
             ? `Your key is held for ${hold} ms and the trip takes ${ms}, so the other player's key always arrives in time. Nothing is guessed and nothing is corrected.`
-            : `Your key is held for ${hold} ms, so only the other ${ms - hold} of the ${ms} ms trip are guessed: whoever was walking keeps walking, and nobody lunges. When the guess is wrong the game goes back, redoes the ticks, and the opponent slides to the right place. Health only drops when both keys have arrived, so it never goes back up.`,
+            : `Your key is held for ${hold} ms, so only the other ${ms - hold} of the ${ms} ms trip are guessed: whoever was walking keeps walking, and nobody lunges. When the guess is wrong the game goes back, redoes the ticks, and the opponent slides slowly to the right place. The longer the trip, the longer the key is held, so there are never more than 100 ms to guess. Health only drops when both keys have arrived, so it never goes back up.`,
         bug: {
           none: "Both sides compute, as in lockstep, and here they also redo the past. The same tick has to give the same result every time it runs. Plant the bug and compare.",
           planted: "Orange's side now picks the damage with Math.random(). Nothing splits until a hit lands and both keys have arrived.",
@@ -104,7 +103,7 @@ export const TEXT = {
         delay: (ms) =>
           ms === 0
             ? "There is no trip, so the guest sees everything almost at once. Raise the delay and compare the two screens."
-            : `The host sees its own key at once. The guest waits ${ms * 2} ms to see theirs: ${ms} for the key to go and ${ms} for the result to come back. Their screen is always ${ms} ms in the past, but the fight never slows down.`,
+            : `The host sees its own key at once. The guest waits ${ms * 2} ms to see theirs: ${ms} for the key to go and ${ms} for the result to come back. Their screen is always ${ms} ms in the past, but the fight never stops to wait.`,
         bug: {
           none: "Only the host computes. The guest just shows the result, so there is no second calculation to disagree with the first. Plant the bug and compare with lockstep.",
           planted: "The host now picks the damage with Math.random(), and the screens still agree. The draw happens once, on the host, and the guest receives the damage already decided.",
@@ -142,7 +141,7 @@ export const TEXT = {
     rows: [
       ["What travels", "Keys", "Keys", "Keys one way, the result the other"],
       ["Who computes", "Both sides", "Both sides, sometimes twice", "Only the host"],
-      ["What the delay becomes", "A wait, then slowness", "Corrections on screen", "A wait, for the guest only"],
+      ["What the delay becomes", "A wait, for both", "Corrections on screen", "A wait, for the guest only"],
       ["If one side gets the math wrong", "The screens split", "The screens split", "The screens stay the same"],
       ["Who has the advantage", "Nobody", "Nobody", "The host, who does not wait"],
       ["Who can cheat", "Seeing hidden information", "Seeing hidden information", "Whoever is the host can change anything"],
@@ -207,7 +206,6 @@ export const TEXT = {
     },
     agree: "As duas telas concordam.",
     redone: (blue, orange) => `As duas telas concordam em tudo que já chegou. Ticks refeitos: ${blue} no azul, ${orange} no laranja.`,
-    wait: (speed) => `As duas telas concordam, mas a luta está a ${speed}% da velocidade.`,
     split: (tick) => `As telas se separaram no tick ${tick}. Sozinhas, não voltam a se encontrar.`,
     healed: "As duas telas concordam, mesmo com o erro: só o host calcula.",
     empty: "Parado: um dos lados não está recebendo nada.",
@@ -232,9 +230,9 @@ export const TEXT = {
         delay: (ms, hold) =>
           ms === 0
             ? `Não há viagem para esperar, mas a sua tecla ainda leva ${hold} ms para agir. O lockstep sempre segura a tecla, nos dois lados.`
-            : ms <= hold
+            : ms <= 150
               ? `A sua tecla leva ${hold} ms para agir, seja a viagem de 50 ou de ${hold} ms. O lockstep segura a tecla de propósito, para dar tempo de a do outro chegar. Por isso nenhuma tela fica atrás da outra.`
-              : `A viagem leva ${ms} ms e o lockstep só segura as teclas por ${hold}. Nenhum lado pode calcular um instante sem as duas teclas, então os dois param e esperam. O atraso virou lentidão, igual para os dois.`,
+              : `A viagem leva ${ms} ms, então o lockstep segura a sua tecla por ${hold}, nos dois lados. A luta mantém a velocidade e você paga com uma tecla que responde tarde. Se uma tecla demorasse mais do que isso, as duas telas parariam para esperar.`,
         bug: {
           none: "Os dois lados calculam a luta inteira, então os dois têm que chegar exatamente no mesmo resultado. Plante o erro e veja o que acontece no próximo golpe.",
           planted: "O lado laranja agora escolhe o dano com Math.random(). Nada aparece até o próximo golpe, quando cada lado vai calcular o seu dano.",
@@ -245,7 +243,7 @@ export const TEXT = {
         delay: (ms, hold) =>
           ms <= hold
             ? `A sua tecla é segurada por ${hold} ms e a viagem leva ${ms}, então a tecla do outro sempre chega a tempo. Nada é chutado e nada é corrigido.`
-            : `A sua tecla é segurada por ${hold} ms, então só os outros ${ms - hold} dos ${ms} ms de viagem são chutados: quem andava continua andando, e ninguém ataca. Quando o chute está errado, o jogo volta, refaz os ticks e o adversário desliza para o lugar certo. A vida só cai quando as duas teclas chegaram, então nunca volta atrás.`,
+            : `A sua tecla é segurada por ${hold} ms, então só os outros ${ms - hold} dos ${ms} ms de viagem são chutados: quem andava continua andando, e ninguém ataca. Quando o chute está errado, o jogo volta, refaz os ticks e o adversário desliza devagar para o lugar certo. Quanto maior a viagem, mais a tecla é segurada, para nunca ter mais de 100 ms de chute. A vida só cai quando as duas teclas chegaram, então nunca volta atrás.`,
         bug: {
           none: "Os dois lados calculam, como no lockstep, e aqui ainda refazem o passado. O mesmo tick tem que dar o mesmo resultado toda vez que roda. Plante o erro e compare.",
           planted: "O lado laranja agora escolhe o dano com Math.random(). Nada se separa até um golpe acertar e as duas teclas terem chegado.",
@@ -256,7 +254,7 @@ export const TEXT = {
         delay: (ms) =>
           ms === 0
             ? "Não há viagem, então o convidado vê tudo quase na hora. Aumente o atraso e compare as duas telas."
-            : `O host vê a própria tecla na hora. O convidado espera ${ms * 2} ms para ver a dele: ${ms} para a tecla ir e ${ms} para o resultado voltar. A tela dele fica sempre ${ms} ms no passado, mas a luta nunca fica lenta.`,
+            : `O host vê a própria tecla na hora. O convidado espera ${ms * 2} ms para ver a dele: ${ms} para a tecla ir e ${ms} para o resultado voltar. A tela dele fica sempre ${ms} ms no passado, mas a luta nunca fica à espera.`,
         bug: {
           none: "Só o host calcula. O convidado apenas mostra o resultado, então não existe uma segunda conta para discordar da primeira. Plante o erro e compare com o lockstep.",
           planted: "O host agora escolhe o dano com Math.random(), e as telas continuam iguais. O sorteio acontece uma vez só, no host, e o convidado recebe o dano já decidido.",
@@ -294,7 +292,7 @@ export const TEXT = {
     rows: [
       ["O que viaja", "Teclas", "Teclas", "Teclas de um lado, o resultado do outro"],
       ["Quem calcula", "Os dois lados", "Os dois lados, às vezes duas vezes", "Só o host"],
-      ["No que o atraso vira", "Espera e, depois, lentidão", "Correções na tela", "Espera, só para o convidado"],
+      ["No que o atraso vira", "Espera, para os dois", "Correções na tela", "Espera, só para o convidado"],
       ["Se um lado errar a conta", "As telas se separam", "As telas se separam", "As telas continuam iguais"],
       ["Quem leva vantagem", "Ninguém", "Ninguém", "O host, que não espera"],
       ["Como dá para trapacear", "Vendo informação escondida", "Vendo informação escondida", "Quem é o host pode mudar tudo"],
