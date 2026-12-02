@@ -158,6 +158,8 @@ dd.bad { color: var(--orange); }
 .server h4 { margin: 8px 0 6px; }
 .server ul { margin: 0; padding-left: 20px; color: var(--soft); }
 .server li + li { margin-top: 6px; }
+.server .cheap { grid-column: 1 / -1; margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--line); }
+.server .cheap p { max-width: 78ch; margin: 0 0 10px; color: var(--soft); text-wrap: pretty; }
 #glossary { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; margin-top: 20px; }
 #glossary div { padding: 16px 0; border-top: 1px solid var(--line); }
 #glossary dt { color: var(--ink); font-size: 1rem; font-weight: 600; }

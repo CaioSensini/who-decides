@@ -12,11 +12,12 @@ jeitos, na mesma conexão lenta, lado a lado:
 1. **Amador.** Lockstep, dano sorteado com `Math.random()` e nada conferindo se os
    dois lados continuam iguais. É como a maioria faz da primeira vez.
 2. **Profissional.** Rollback, dano sorteado com semente e um checksum em cada tecla.
-3. **Host.** A outra saída: uma máquina decide e a outra só mostra.
+3. **Servidor.** A outra saída, e a que a maioria dos jogos online usa: uma máquina
+   decide e os jogadores só mostram. Na demonstração, o PC do azul faz o papel de servidor.
 
 ## O que o profissional tem a mais
 
-Sem host, cada lado calcula a luta inteira e só as teclas viajam. O amador faz isso e
+Sem servidor, cada lado calcula a luta inteira e só as teclas viajam. O amador faz isso e
 quebra de três jeitos. O profissional resolve cada um com uma peça diferente, e
 nenhuma substitui as outras.
 
@@ -73,27 +74,39 @@ profissional para jogos de estratégia com muitas unidades: só as teclas viajam
 mil unidades custam à rede o mesmo que dez, e refazer o passado com mil unidades, como
 o rollback faz, pesaria demais.
 
-## Ou deixe um host ou servidor decidir
+## Ou deixe um servidor decidir
 
-Nenhuma das três é necessária se só uma máquina calcula o jogo: o PC de quem criou a
-sala ou um servidor seu. Os outros mandam as teclas e mostram o que volta. É o que a
-maioria dos jogos online faz e, se o seu jogo não é de luta, é o caminho mais simples.
+Nenhuma das três peças é necessária se só uma máquina calcula o jogo. Os jogadores
+mandam as teclas e mostram o que volta. É o que a maioria dos jogos online faz e, se o
+seu jogo não é de luta, é o caminho recomendado.
 
 Vantagens:
 
-- Mais simples de escrever: só um lado calcula, então um `Math.random()` não faz mal.
-- Nada se separa, então não há semente, checksum nem rollback para acertar.
+- Ninguém trapaceia: os jogadores só mandam teclas, e o servidor decide o que aconteceu.
+- É justo: ninguém joga sem atraso enquanto os outros esperam.
+- A sala continua quando qualquer jogador sai.
+- Mais simples de escrever: só o servidor calcula, então um `Math.random()` não faz
+  mal, e não há semente, checksum nem rollback para acertar.
 - Funciona com qualquer número de jogadores e qualquer tamanho de jogo.
-- Com um servidor seu, os jogadores não conseguem mudar o resultado.
 
 Desvantagens:
 
-- Quem não é o host espera a ida e a volta a cada tecla. Com 150 ms de ida, o
-  convidado vê o próprio movimento 300 ms depois. Jogos de verdade escondem parte
-  disso com previsão, que aqui não tem.
-- Se o host é o PC de um jogador, esse jogador leva vantagem e pode trapacear.
-- Um servidor seu custa dinheiro todo mês, e o jogo depende de ele ficar no ar.
+- Um servidor custa dinheiro todo mês, e o jogo depende de ele ficar no ar.
+- Todo jogador espera a ida e a volta até o servidor a cada tecla. Com 150 ms de ida,
+  ele vê o próprio movimento 300 ms depois. Jogos de verdade escondem parte disso com
+  previsão, que aqui não tem.
 - Viaja o resultado, não só teclas, então a conexão carrega mais.
+
+### Para economizar: o host
+
+Em party, minigames e cooperativo entre amigos, trapaça e uma pequena vantagem quase
+não importam. Aí o PC de quem cria a sala pode fazer o papel do servidor. A técnica é
+a mesma, e não há servidor para pagar. É o que a demonstração mostra: o PC do azul é o
+servidor da sala, o host. O preço:
+
+- Quem criou a sala joga sem atraso, e os outros esperam.
+- Ele pode trapacear, porque o PC dele decide tudo.
+- Se ele sair, ou se a internet dele for lenta, a sala sofre para todo mundo.
 
 ## Veja acontecer
 
@@ -104,11 +117,11 @@ python -m http.server 8000
 Abra `http://localhost:8000`. As telas do amador se separam sozinhas no primeiro
 golpe, e as do profissional nunca. Clique em **Simular um erro no código** e um lado
 do profissional volta a usar `Math.random()`, como se um programador tivesse deixado
-ali: o checksum para a luta no tick exato, como faria enquanto o jogo é testado. O host
-nem percebe. Depois arraste o atraso até 500 ms e compare quando a sua tecla age.
+ali: o checksum para a luta no tick exato, como faria enquanto o jogo é testado. O
+servidor nem percebe. Depois arraste o atraso até 500 ms e compare quando a sua tecla age.
 
 Ligue **Jogar eu mesmo** para enfrentar um bot: `A` e `D` ou as setinhas andam, `Espaço`
-ou clique ataca. Você escolhe a versão e, no host, qual dos lados ser.
+ou clique ataca. Você escolhe a versão e, no servidor, qual dos lados ser.
 
 ## O código
 
@@ -121,7 +134,7 @@ ou clique ataca. Você escolhe a versão e, no host, qual dos lados ser.
 | [`src/checksum.js`](src/checksum.js) | Resume um estado e compara os dois lados. |
 | [`src/amateur.js`](src/amateur.js) | Lockstep com `Math.random()` e sem checksum. |
 | [`src/pro.js`](src/pro.js) | Rollback com a semente e o checksum. |
-| [`src/host.js`](src/host.js) | O host decide. |
+| [`src/host.js`](src/host.js) | Uma máquina decide: um servidor ou o PC de quem criou a sala. |
 
 Os testes precisam só do Node:
 

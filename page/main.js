@@ -200,6 +200,7 @@ function showText() {
   );
   byId("serverGood").replaceChildren(...t.serverGoods.map((textContent) => make("li", { textContent })));
   byId("serverBad").replaceChildren(...t.serverBads.map((textContent) => make("li", { textContent })));
+  byId("hostBads").replaceChildren(...t.hostBads.map((textContent) => make("li", { textContent })));
   byId("rows").replaceChildren(
     ...t.rows.map(([name, ...cells]) => {
       const head = make("th", { textContent: name, scope: "row" });

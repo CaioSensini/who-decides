@@ -12,11 +12,12 @@ over the same slow connection, side by side:
 1. **Amateur.** Lockstep, damage drawn with `Math.random()`, nothing checking that
    both sides still agree. How most people build it the first time.
 2. **Professional.** Rollback, damage drawn from a seed, and a checksum with every key.
-3. **Host.** The other way out: one machine decides and the other only shows.
+3. **Server.** The other way out, and the one most online games take: one machine
+   decides and the players only show. In the demo, blue's PC plays the room's server.
 
 ## What the professional version adds
 
-Without a host, each side computes the whole fight and only keys travel. The amateur
+Without a server, each side computes the whole fight and only keys travel. The amateur
 version does that and breaks in three ways. The professional one fixes each with a
 different piece, and none of them replaces the others.
 
@@ -74,28 +75,39 @@ a professional choice for strategy games with many units: only keys travel, so a
 thousand units cost the network the same as ten, and redoing the past with a thousand
 units, as rollback does, would be too heavy.
 
-## Or let a host or a server decide
+## Or let a server decide
 
-None of the three is needed if only one machine computes the game: the PC of whoever
-opened the room, or a server of your own. The others send their keys and show what
-comes back. That is what most online games do and, unless your game is a fighting
-game, it is the simplest way.
+None of the three pieces is needed if only one machine computes the game. The players
+send their keys and show what comes back. That is what most online games do and,
+unless your game is a fighting game, it is the recommended way.
 
 Advantages:
 
-- Simpler to write: only one side computes, so a `Math.random()` does no harm.
-- Nothing can split, so there is no seed, checksum or rollback to get right.
+- Nobody can cheat: the players only send keys, and the server decides what happened.
+- It is fair: nobody plays without delay while the others wait.
+- The room stays open when any player leaves.
+- Simpler to write: only the server computes, so a `Math.random()` does no harm, and
+  there is no seed, checksum or rollback to get right.
 - It works with any number of players and any size of game.
-- With a server of your own, players cannot change the result.
 
 Disadvantages:
 
-- Whoever is not the host waits the whole round trip on every key. With 150 ms each
-  way, the guest sees their own move 300 ms later. Real games hide part of that with
-  prediction, which is not here.
-- If the host is a player's PC, that player has the advantage and can cheat.
-- A server of your own costs money every month, and the game depends on it staying up.
+- A server costs money every month, and the game depends on it staying up.
+- Every player waits the round trip to the server on every key. With 150 ms each way,
+  they see their own move 300 ms later. Real games hide part of that with prediction,
+  which is not here.
 - The result travels, not only keys, so the connection carries more.
+
+### To save money: a host
+
+In party games, minigames and co-op among friends, cheating and a small advantage
+hardly matter. There, the PC of whoever opens the room can play the server. The
+technique is the same, and there is no server to pay for. It is what the demo shows:
+blue's PC is the room's server, the host. The price:
+
+- Whoever opened the room plays without delay, and the others wait.
+- They can cheat, because their PC decides everything.
+- If they leave, or their connection is slow, the room suffers for everyone.
 
 ## See it happen
 
@@ -107,11 +119,11 @@ Open `http://localhost:8000`. The amateur screens split at the first hit on thei
 and the professional ones never do. Click **Simulate a bug in the code** and one side
 of the professional version goes back to `Math.random()`, as if a programmer had left
 it there: the checksum stops the fight at the exact tick, as it would while the game is
-tested. The host does not even notice. Then drag the delay up to 500 ms and compare
+tested. The server does not even notice. Then drag the delay up to 500 ms and compare
 when your key acts.
 
 Turn on **Play it myself** to face a bot: `A` and `D` or the arrows walk, `Space` or a
-click lunges. You pick the version, and with a host you can be either side.
+click lunges. You pick the version, and with the server you can be either side.
 
 ## The code
 
@@ -124,7 +136,7 @@ click lunges. You pick the version, and with a host you can be either side.
 | [`src/checksum.js`](src/checksum.js) | Sums up a state and compares the two sides. |
 | [`src/amateur.js`](src/amateur.js) | Lockstep with `Math.random()` and no checksum. |
 | [`src/pro.js`](src/pro.js) | Rollback with the seed and the checksum. |
-| [`src/host.js`](src/host.js) | The host decides. |
+| [`src/host.js`](src/host.js) | One machine decides: a server, or the PC of whoever opened the room. |
 
 The tests only need Node:
 
