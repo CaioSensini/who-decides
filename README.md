@@ -24,7 +24,7 @@ different piece, and none of them replaces the others.
 | --- | --- | --- |
 | **Rollback** | Your key waits for the other player's to arrive. | The key acts much sooner, and wrong guesses are corrected. |
 | **Draw from a seed** | Each computer draws its own damage, and the screens split at the first hit. | Both sides draw the same damage, which still looks random. |
-| **Checksum** | Nobody notices the split, and each player may see a different winner. | If the two sides ever differ, both stop the fight. |
+| **Checksum** | The screens split by small amounts nobody notices in testing, and the game ships with the bug. | While the game is tested, both sides stop at the exact tick where they differ, so the bug is found and fixed before release. |
 
 ### Rollback hides the delay
 
@@ -52,13 +52,19 @@ The damage still looks random, but it comes from a seed: both sides start from t
 same number and use the same formula, so they draw the same sequence. See `nextSeed`
 in [`src/game.js`](src/game.js).
 
-### A checksum catches what slips through
+### A checksum finds the bugs while the game is tested
 
 Each key also carries a checksum, a short number that sums up the game at the last
-tick with no guess in it. Each side compares it with its own. If they differ, neither
-side can know which one is right, so both stop the fight, as StarCraft and Age of
-Empires do. While a game is tested, this is what finds a `Math.random()` hidden in the
-code.
+tick with no guess in it. Each side compares it with its own. If they differ, both
+stop the fight at that tick instead of going on with two different games.
+
+When the fight stops, that is the checksum doing its job, not the professional version
+failing. Think of the professional version as a game still being tested: without a
+checksum, a difference of 1 point of health goes unnoticed and ships. With it, the
+alarm goes off at the exact tick, which tells the programmer where to look. Once the
+bug is fixed, the alarm never goes off again, and that is why a finished fighting game
+does not stop: its bugs were found this way before release. If one slips through
+anyway, StarCraft and Age of Empires end the match and report it.
 
 ### Is lockstep amateur?
 
@@ -98,9 +104,10 @@ python -m http.server 8000
 ```
 
 Open `http://localhost:8000`. The amateur screens split at the first hit on their own,
-and the professional ones never do. Click **Plant the bug** and one side of the
-professional version goes back to `Math.random()`: the checksum catches it and stops
-the fight. The host does not even notice. Then drag the delay up to 500 ms and compare
+and the professional ones never do. Click **Simulate a bug in the code** and one side
+of the professional version goes back to `Math.random()`, as if a programmer had left
+it there: the checksum stops the fight at the exact tick, as it would while the game is
+tested. The host does not even notice. Then drag the delay up to 500 ms and compare
 when your key acts.
 
 Turn on **Play it myself** to face a bot: `A` and `D` or the arrows walk, `Space` or a

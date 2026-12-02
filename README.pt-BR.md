@@ -24,7 +24,7 @@ nenhuma substitui as outras.
 | --- | --- | --- |
 | **Rollback** | Sua tecla espera a do outro chegar. | A tecla age bem antes, e os chutes errados são corrigidos. |
 | **Sorteio com semente** | Cada computador sorteia o seu dano, e as telas se separam no primeiro golpe. | Os dois lados sorteiam o mesmo dano, que continua parecendo aleatório. |
-| **Checksum** | Ninguém percebe que as telas se separaram, e cada jogador pode ver um vencedor diferente. | Se os dois lados um dia ficarem diferentes, os dois param a luta. |
+| **Checksum** | As telas se separam por diferenças pequenas que ninguém nota nos testes, e o jogo sai com o erro. | Enquanto o jogo é testado, os dois lados param no tick exato em que ficaram diferentes, e o erro é achado e corrigido antes do lançamento. |
 
 ### O rollback esconde o atraso
 
@@ -51,12 +51,19 @@ O dano continua parecendo aleatório, mas vem de uma semente: os dois lados come
 mesmo número e usam a mesma fórmula, então sorteiam a mesma sequência. Veja
 `nextSeed` em [`src/game.js`](src/game.js).
 
-### O checksum pega o que escapar
+### O checksum acha os erros enquanto o jogo é testado
 
 Cada tecla também leva um checksum, um número curto que resume o jogo no último tick
-sem chute. Cada lado compara com o seu. Se não batem, nenhum lado tem como saber qual
-está certo, então os dois param a luta, como fazem StarCraft e Age of Empires.
-Enquanto o jogo é testado, é isso que encontra um `Math.random()` escondido no código.
+sem chute. Cada lado compara com o seu. Se não batem, os dois param a luta naquele
+tick em vez de seguir com dois jogos diferentes.
+
+Quando a luta para, é o checksum fazendo o seu trabalho, não o profissional falhando.
+Pense no profissional como um jogo ainda em teste: sem checksum, uma diferença de 1 de
+vida passa despercebida e vai para o lançamento. Com ele, o alarme toca no tick exato,
+e isso mostra ao programador onde procurar. Corrigido o erro, o alarme nunca mais toca,
+e é por isso que um jogo de luta pronto não para: os erros dele foram achados assim
+antes do lançamento. Se mesmo assim algum escapar, StarCraft e Age of Empires encerram a
+partida e avisam.
 
 ### Lockstep é amador?
 
@@ -95,9 +102,10 @@ python -m http.server 8000
 ```
 
 Abra `http://localhost:8000`. As telas do amador se separam sozinhas no primeiro
-golpe, e as do profissional nunca. Clique em **Plantar o erro** e um lado do
-profissional volta a usar `Math.random()`: o checksum pega e para a luta. O host nem
-percebe. Depois arraste o atraso até 500 ms e compare quando a sua tecla age.
+golpe, e as do profissional nunca. Clique em **Simular um erro no código** e um lado
+do profissional volta a usar `Math.random()`, como se um programador tivesse deixado
+ali: o checksum para a luta no tick exato, como faria enquanto o jogo é testado. O host
+nem percebe. Depois arraste o atraso até 500 ms e compare quando a sua tecla age.
 
 Ligue **Jogar eu mesmo** para enfrentar um bot: `A` e `D` ou as setinhas andam, `Espaço`
 ou clique ataca. Você escolhe a versão e, no host, qual dos lados ser.
