@@ -1,21 +1,20 @@
+import { amateurHold, createAmateur, drawWithMathRandom } from "../src/amateur.js";
 import { createState, GAP, IDLE, MAX_HP, step } from "../src/game.js";
 import { createGuest, createHost } from "../src/host.js";
 import { createLink } from "../src/link.js";
-import { createLockstep } from "../src/lockstep.js";
-import { createRollback } from "../src/rollback.js";
+import { createPro, proHold } from "../src/pro.js";
 import { createBot } from "./bot.js";
 import { createStage } from "./scene.js";
 import { createSound } from "./sound.js";
 import { TEXT } from "./text.js";
 
 const TICK_MS = 50;
-const MAX_GUESS = 12;
 const PUSH_GLIDE = 0.09;
 const CORRECTION_SPEED = 8;
 const COUNTDOWN = 28;
 const HIT_BUFFER = 3;
 const PAN = [-0.35, 0.35];
-const IDS = ["lockstep", "rollback", "host"];
+const IDS = ["amateur", "pro", "host"];
 const KEYS = { KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "hit" };
 
 const byId = (id) => document.getElementById(id);
@@ -51,15 +50,14 @@ const panels = Object.fromEntries(
     const section = byId("mode").content.cloneNode(true).firstElementChild;
     section.id = id;
     section.querySelector(".number").textContent = i + 1;
-    section.querySelector("h2").textContent = { lockstep: "Lockstep", rollback: "Rollback", host: "Host" }[id];
     const wire = document.createElement("canvas");
     wire.className = "wire";
     const screens = [0, 1].map(() => byId("screen").content.cloneNode(true).firstElementChild);
     section.querySelector(".stage").append(screens[0], wire, screens[1]);
-    byId("modes").append(section);
     const find = (selector) => section.querySelector(selector);
     return [id, {
-      section, wire,
+      section, wire, name: find("h2"),
+      titles: [find(".delayTitle"), find(".bugTitle"), find(".whenTitle")],
       status: find(".status"), what: find(".what"), like: find(".like"), when: find(".whenText"),
       whyDelay: find(".whyDelay"), whyBug: find(".whyBug"),
       factKey: find(".factKey"), factSpeed: find(".factSpeed"), factBug: find(".factBug"),
@@ -76,33 +74,30 @@ const panels = Object.fromEntries(
   }),
 );
 
-// For how many ticks each way holds your key on a trip of `delay` ticks.
-// Lockstep holds it for the whole trip, so it never stops to wait.
-// Rollback leaves at most 2 ticks to guess: more than that and the corrections take over the fight.
-const HOLD = {
-  lockstep: (delay) => Math.max(3, delay),
-  rollback: (delay) => Math.max(2, delay - 2),
-  host: () => 0,
-};
+// The guide sits between the fights: what the professional version adds, then the host's pros and cons.
+byId("modes").append(panels.amateur.section, panels.pro.section, byId("upgrades"), panels.host.section, byId("server"));
 
-// The planted bug: one side picks the damage with Math.random.
-const buggyStep = (state, inputs) =>
-  step(broken ? { ...state, seed: Math.floor(Math.random() * 2 ** 32) } : state, inputs);
+// For how many ticks each version holds your key on a trip of `delay` ticks.
+const HOLD = { amateur: amateurHold, pro: proHold, host: () => 0 };
+
+// The planted bug: orange's side of the professional version, or the host, goes back to Math.random.
+// The amateur version needs no bug planted: it already draws that way.
+const plantable = (state, inputs) => (broken ? drawWithMathRandom : step)(state, inputs);
 
 // Side 0 is always blue and side 1 orange. Blue sends through `right` and orange through `left`.
 const CREATE = {
-  lockstep: ({ right, left }, inputDelay) => [
-    createLockstep({ me: 0, seed, inputDelay, outgoing: right, incoming: left }),
-    createLockstep({ me: 1, seed, inputDelay, outgoing: left, incoming: right, advance: buggyStep }),
+  amateur: ({ right, left }, delay) => [
+    createAmateur({ me: 0, seed, delay, outgoing: right, incoming: left }),
+    createAmateur({ me: 1, seed, delay, outgoing: left, incoming: right }),
   ],
-  rollback: ({ right, left }, inputDelay) => [
-    createRollback({ me: 0, seed, inputDelay, maxGuess: MAX_GUESS, outgoing: right, incoming: left }),
-    createRollback({ me: 1, seed, inputDelay, maxGuess: MAX_GUESS, outgoing: left, incoming: right, advance: buggyStep }),
+  pro: ({ right, left }, delay) => [
+    createPro({ me: 0, seed, delay, outgoing: right, incoming: left }),
+    createPro({ me: 1, seed, delay, outgoing: left, incoming: right, advance: plantable }),
   ],
   host: ({ right, left }, _, blueHosts) =>
     blueHosts
-      ? [createHost({ me: 0, seed, outgoing: right, incoming: left, advance: buggyStep }), createGuest({ seed, outgoing: left, incoming: right })]
-      : [createGuest({ seed, outgoing: right, incoming: left }), createHost({ me: 1, seed, outgoing: left, incoming: right, advance: buggyStep })],
+      ? [createHost({ me: 0, seed, outgoing: right, incoming: left, advance: plantable }), createGuest({ seed, outgoing: left, incoming: right })]
+      : [createGuest({ seed, outgoing: right, incoming: left }), createHost({ me: 1, seed, outgoing: left, incoming: right, advance: plantable })],
 };
 const still = () => ({ walk: 0, swing: 9, flash: 9, fall: 0 });
 
@@ -134,10 +129,11 @@ function restart() {
   reference = createState(seed);
   modes = (playing ? [chosen("mode")] : IDS).map((id) => {
     const links = { right: createLink(delay), left: createLink(delay) };
-    const sides = CREATE[id](links, HOLD[id](delay), blueHosts);
-    const carries = { right: "keysMsg", left: "keysMsg" };
+    const sides = CREATE[id](links, delay, blueHosts);
+    const keys = id === "pro" ? "keysSumsMsg" : "keysMsg";
+    const carries = { right: keys, left: keys };
     if (id === "host") carries[blueHosts ? "right" : "left"] = "stateMsg";
-    return { id, links, sides, carries, delay, blueHosts, panel: panels[id], seen: new Map(), split: null, screens: sides.map(createScreen) };
+    return { id, links, sides, carries, delay, blueHosts, panel: panels[id], seen: new Map(), split: null, caught: null, screens: sides.map(createScreen) };
   });
   for (const mode of modes) {
     mode.panel.screens.forEach((ui, i) => {
@@ -165,6 +161,8 @@ function showText() {
   for (const id of IDS) {
     const panel = panels[id];
     panel.section.hidden = playing && id !== chosen("mode");
+    panel.name.textContent = t[`${id}Name`];
+    panel.titles.forEach((title, i) => (title.textContent = t.titles[id][i]));
     panel.what.textContent = t.what[id];
     panel.like.textContent = t.like[id];
     panel.when.textContent = t.when[id];
@@ -192,6 +190,16 @@ function showText() {
   byId("glossary").replaceChildren(
     ...t.words.map(([word, meaning]) => make("div", {}, make("dt", { textContent: word }), make("dd", { textContent: meaning }))),
   );
+  byId("pieces").replaceChildren(
+    ...t.pieces.map(([name, solves, without, how]) =>
+      make("li", {},
+        make("h3", { textContent: name }),
+        make("p", { className: "solves", textContent: solves }),
+        make("p", {}, make("b", { textContent: t.before }), " ", without),
+        make("p", {}, make("b", { textContent: t.after }), " ", how))),
+  );
+  byId("serverGood").replaceChildren(...t.serverGoods.map((textContent) => make("li", { textContent })));
+  byId("serverBad").replaceChildren(...t.serverBads.map((textContent) => make("li", { textContent })));
   byId("rows").replaceChildren(
     ...t.rows.map(([name, ...cells]) => {
       const head = make("th", { textContent: name, scope: "row" });
@@ -219,8 +227,11 @@ function readInputs() {
 }
 
 // The two sides are compared at the same tick, since one is usually behind the other.
-// In rollback only the past with no guess in it is compared.
+// In the professional version only the past with no guess in it is compared.
+// This is the page looking from outside. The sides themselves only know through the checksum.
 function compare(mode) {
+  const caught = mode.sides.map(({ split }) => split).filter((tick) => tick != null);
+  if (caught.length > 0) mode.caught ??= Math.min(...caught);
   mode.sides.forEach(({ state: shown, settled: state = shown }, side) => {
     const pair = mode.seen.get(state.tick) ?? [];
     pair[side] = JSON.stringify(state.players);
@@ -349,8 +360,14 @@ function toggleSound() {
 
 function checkEnd() {
   const t = TEXT[lang];
+  if (playing && modes[0].caught !== null) {
+    showBanner(t.stopped, true);
+    return;
+  }
   const over = modes.filter(({ screens }) => screens[0].hp.includes(0));
-  if (endedAt === null && over.length > 0) {
+  // A fight the checksum stopped will not end on its own.
+  const done = modes.filter(({ screens, caught }) => caught !== null || screens[0].hp.includes(0));
+  if (endedAt === null && (over.length > 0 || done.length === modes.length)) {
     endedAt = now;
     if (playing) {
       const [blue, orange] = over[0].screens[0].hp;
@@ -367,7 +384,7 @@ function checkEnd() {
       showBanner(t[result], true);
       announce(result);
     }
-  } else if (endedAt !== null && now - endedAt > (over.length === modes.length ? 70 : 160)) nextRound();
+  } else if (endedAt !== null && now - endedAt > (done.length === modes.length ? 70 : 160)) nextRound();
 }
 
 function nextRound() {
@@ -400,22 +417,23 @@ function showStatus(mode) {
   const slowest = Math.min(...sides.map(({ state }) => state.tick));
   const empty = now > 40 && slowest === 0;
 
-  let text = t.agree;
-  if (id === "rollback") text = t.redone(...sides.map(({ redone }) => redone));
-  if (broken && id === "host") text = t.healed;
+  let text = { amateur: t.unchecked, pro: t.redone(...sides.map(({ redone }) => redone)), host: broken ? t.healed : t.agree }[id];
   if (mode.split !== null) text = t.split(mode.split);
+  if (mode.caught !== null) text = t.caught(mode.caught);
   if (empty) text = t.empty;
-  panel.status.classList.toggle("bad", empty || mode.split !== null);
+  const bad = empty || mode.split !== null || mode.caught !== null;
+  panel.status.classList.toggle("bad", bad);
   setText(panel.status, text);
 
-  const bug = mode.split !== null ? "split" : broken ? "planted" : "none";
+  const why = t.why[id].bug;
+  const bug = mode.caught !== null ? "caught" : mode.split !== null ? "split" : broken ? "planted" : "none";
   setText(panel.whyDelay, t.why[id].delay(ms, hold));
-  setText(panel.whyBug, t.why[id].bug[bug] ?? t.why[id].bug.none);
+  setText(panel.whyBug, why[bug] ?? why.none);
   const hostKey = playing ? (mode.blueHosts ? t.atOnce : t.ms(ms * 2)) : t.hostKey(ms * 2);
   setText(panel.factKey, id === "host" ? hostKey : t.ms(hold));
   setText(panel.factSpeed, "100%");
-  setText(panel.factBug, id === "host" ? t.staysSame : t.splits);
-  panel.factBug.classList.toggle("bad", mode.split !== null);
+  setText(panel.factBug, t.ifWrong[id]);
+  panel.factBug.classList.toggle("bad", mode.split !== null || mode.caught !== null);
 
   panel.screens.forEach((ui, side) => setText(ui.tick, `${t.tick} ${sides[side].state.tick}`));
 }

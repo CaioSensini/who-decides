@@ -1,11 +1,16 @@
+import { createChecker } from "./checksum.js";
 import { createState, IDLE, step } from "./game.js";
 
 // Nobody decides. Each side guesses the other's key, keeps the
 // states it passed through, and redoes the ticks where the guess was wrong.
 // Holding your own key for inputDelay ticks leaves that many fewer ticks to guess.
-export function createRollback({ me, seed, inputDelay = 0, maxGuess, outgoing, incoming, advance = step }) {
+// With `check`, each key carries a checksum of the last state with no guess in it,
+// and the fight stops at the first one that does not match.
+export function createRollback({ me, seed, inputDelay = 0, maxGuess, outgoing, incoming, advance = step, check = false }) {
   // states[0] is the last one with no guess in it.
   let states = [createState(seed)];
+  const checker = check ? createChecker() : null;
+  checker?.mine(states[0]);
   let mine = [];
   let guesses = [];
   let lastTheirs = IDLE;
@@ -54,6 +59,7 @@ export function createRollback({ me, seed, inputDelay = 0, maxGuess, outgoing, i
       states.shift();
       mine.shift();
       guesses.shift();
+      checker?.mine(states[0]);
     }
   }
 
@@ -71,20 +77,27 @@ export function createRollback({ me, seed, inputDelay = 0, maxGuess, outgoing, i
     get redone() {
       return redone;
     },
+    // The first tick where the checksums disagreed, or null.
+    get split() {
+      return checker?.split ?? null;
+    },
     // Returns false while it waits for the other player.
     update(now, input) {
       latest = [];
       for (const message of incoming.receive(now)) {
         theirs.set(message.tick, message.input);
         lastTheirs = message.input;
+        checker?.theirs(message.sum);
       }
+      if (checker && checker.split !== null) return false;
       correct();
       settle();
 
       const { tick } = current();
       if (tick - states[0].tick >= maxGuess) return false;
 
-      outgoing.send(now, { tick: tick + inputDelay, input });
+      const key = { tick: tick + inputDelay, input };
+      outgoing.send(now, checker ? { ...key, sum: checker.latest } : key);
       held.push(input);
       mine.push(held.shift());
       run(mine.at(-1), theirs.get(tick) ?? guess());

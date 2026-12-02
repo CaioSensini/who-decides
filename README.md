@@ -2,53 +2,94 @@
 
 [Play it in your browser](https://sheeparcadegames.com/who-decides/)
 
-![The same duel in lockstep, rollback and host](page/preview.jpg)
+![The amateur version of the duel, with the two screens already showing different health](page/preview.jpg)
 
 [Português](README.pt-BR.md)
 
-In an online game, who decides what happened? Here the same duel runs in three
-ways, over the same slow connection, so you can compare them side by side.
+In an online game, who decides what happened? Here the same duel runs three ways,
+over the same slow connection, side by side:
 
-## For most games, use a host
+1. **Amateur.** Lockstep, damage drawn with `Math.random()`, nothing checking that
+   both sides still agree. How most people build it the first time.
+2. **Professional.** Rollback, damage drawn from a seed, and a checksum with every key.
+3. **Host.** The other way out: one machine decides and the other only shows.
 
-In most games it is better to let one machine decide: the PC of whoever opened
-the room, or a server of your own. The others send their keys and show what
-comes back. If one side gets the math wrong it does not matter, because only one
-side does the math.
+## What the professional version adds
 
-The price is the wait. In this example, the guest's key travels to the host and
-the result travels back: with 150 ms each way, they see their own move 300 ms
-later. Real games hide part of that with prediction, which is not here yet.
+Without a host, each side computes the whole fight and only keys travel. The amateur
+version does that and breaks in three ways. The professional one fixes each with a
+different piece, and none of them replaces the others.
 
-And whoever decides can cheat. If that matters in your game, the one deciding
-should be a server you run, not a player's PC.
+| Piece | Amateur | Professional |
+| --- | --- | --- |
+| **Rollback** | Your key waits for the other player's to arrive. | The key acts much sooner, and wrong guesses are corrected. |
+| **Draw from a seed** | Each computer draws its own damage, and the screens split at the first hit. | Both sides draw the same damage, which still looks random. |
+| **Checksum** | Nobody notices the split, and each player may see a different winner. | If the two sides ever differ, both stop the fight. |
 
-## When keeping in sync is worth it
+### Rollback hides the delay
 
-In some genres it pays to have everyone compute the whole game:
+Lockstep holds your key for a few ticks, to give the other one time to arrive. Here it
+is 3 ticks, 150 ms, or the whole trip when that is longer.
 
-- **Strategy with many units (lockstep).** Only keys travel, so a thousand units
-  cost the network the same as ten.
-- **Fighting (rollback).** Each side guesses the key that has not arrived
-  yet, and redoes the math if the guess was wrong.
+Rollback acts on your key sooner. Each side guesses the key that has not arrived yet
+and, if the guess was wrong, goes back and redoes the ticks. The key still waits 2
+ticks, 100 ms: waiting zero would make the opponent jump around on screen, and real
+fighting games hold the key a little too. On a long trip it waits more, so it never
+guesses more than 2 ticks. Above 100 ms, the opponent slides to the right place
+instead of jumping, and health only drops when both keys have arrived, so it never
+goes back up.
 
-Rollback is lockstep that guesses instead of waiting, so what breaks one breaks the
-other. But not every lockstep game can become rollback: redoing the past means running
-several ticks in the time of one, and a thousand units are too heavy for that.
+Rollback fixes wrong guesses, not wrong math. If the two sides compute the same tick
+differently, the keys were right and there is nothing to redo.
 
-Plain lockstep does not remove the delay: it holds your key for a few ticks, to
-give the other one time to arrive. Here it is 3 ticks, 150 ms, or the whole trip when
-that is longer. If a key takes longer than it was held, both sides stop and wait.
-Rollback is what hides the delay.
+### A seed keeps the math the same
 
-Rollback guesses wrong sometimes, and there are ways to make it show less. Here your
-key is held for 2 ticks, so on a trip of up to 100 ms there is nothing to guess, and
-for more ticks when the trip passes 200 ms, so it never guesses more than 2. Above
-100 ms, the opponent slides to the right place instead of jumping, and health only
-drops when both keys have arrived, so it never goes back up.
+Both sides have to reach exactly the same result. A `Math.random()` gives each
+computer a different number, and the screens split. So does a clock, or a decimal
+that rounds differently on another machine.
 
-And both sides have to reach exactly the same result. One `Math.random()` in the
-wrong place splits the screens, and they will not meet again on their own.
+The damage still looks random, but it comes from a seed: both sides start from the
+same number and use the same formula, so they draw the same sequence. See `nextSeed`
+in [`src/game.js`](src/game.js).
+
+### A checksum catches what slips through
+
+Each key also carries a checksum, a short number that sums up the game at the last
+tick with no guess in it. Each side compares it with its own. If they differ, neither
+side can know which one is right, so both stop the fight, as StarCraft and Age of
+Empires do. While a game is tested, this is what finds a `Math.random()` hidden in the
+code.
+
+### Is lockstep amateur?
+
+No. StarCraft and Age of Empires use lockstep. What makes the first version amateur is
+the `Math.random()` and the lack of a checksum. Lockstep with a seed and a checksum is
+a professional choice for strategy games with many units: only keys travel, so a
+thousand units cost the network the same as ten, and redoing the past with a thousand
+units, as rollback does, would be too heavy.
+
+## Or let a host or a server decide
+
+None of the three is needed if only one machine computes the game: the PC of whoever
+opened the room, or a server of your own. The others send their keys and show what
+comes back. That is what most online games do and, unless your game is a fighting
+game, it is the simplest way.
+
+Advantages:
+
+- Simpler to write: only one side computes, so a `Math.random()` does no harm.
+- Nothing can split, so there is no seed, checksum or rollback to get right.
+- It works with any number of players and any size of game.
+- With a server of your own, players cannot change the result.
+
+Disadvantages:
+
+- Whoever is not the host waits the whole round trip on every key. With 150 ms each
+  way, the guest sees their own move 300 ms later. Real games hide part of that with
+  prediction, which is not here.
+- If the host is a player's PC, that player has the advantage and can cheat.
+- A server of your own costs money every month, and the game depends on it staying up.
+- The result travels, not only keys, so the connection carries more.
 
 ## See it happen
 
@@ -56,21 +97,26 @@ wrong place splits the screens, and they will not meet again on their own.
 python -m http.server 8000
 ```
 
-Open `http://localhost:8000` and click **Plant the bug**. It makes one side pick
-the damage with `Math.random()`. With lockstep and rollback, the screens
-split. With a host, they stay the same. Then drag the delay up to 500 ms.
+Open `http://localhost:8000`. The amateur screens split at the first hit on their own,
+and the professional ones never do. Click **Plant the bug** and one side of the
+professional version goes back to `Math.random()`: the checksum catches it and stops
+the fight. The host does not even notice. Then drag the delay up to 500 ms and compare
+when your key acts.
 
 Turn on **Play it myself** to face a bot: `A` and `D` or the arrows walk, `Space` or a
-click lunges. You pick lockstep, rollback or host, and in host you can be either side.
+click lunges. You pick the version, and with a host you can be either side.
 
 ## The code
 
 | File | What it does |
 | --- | --- |
-| [`src/game.js`](src/game.js) | The duel. Takes a state and two inputs, returns the next state. |
+| [`src/game.js`](src/game.js) | The duel. Takes a state and two inputs, returns the next state. Draws from a seed. |
 | [`src/link.js`](src/link.js) | A fake connection, with delay. |
 | [`src/lockstep.js`](src/lockstep.js) | Both sides compute and wait for each other. |
 | [`src/rollback.js`](src/rollback.js) | Both sides compute, guess and redo. |
+| [`src/checksum.js`](src/checksum.js) | Sums up a state and compares the two sides. |
+| [`src/amateur.js`](src/amateur.js) | Lockstep with `Math.random()` and no checksum. |
+| [`src/pro.js`](src/pro.js) | Rollback with the seed and the checksum. |
 | [`src/host.js`](src/host.js) | The host decides. |
 
 The tests only need Node:
@@ -82,8 +128,8 @@ npm test
 ## What it is not
 
 It is for studying, not for shipping in a game. The connection never loses or
-reorders messages, the host sends the whole state every tick, and there are
-always two players.
+reorders messages, the host sends the whole state every tick, and there are always
+two players.
 
 To go further with lockstep and rollback, see
 [lockstep-lab](https://github.com/pisan-labs/lockstep-lab).

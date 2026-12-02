@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="description" content="The same duel in lockstep, rollback and host. Watch, break it, or play it yourself.">
+<meta name="description" content="The same online duel made the amateur way, the professional way, and with a host. Watch it, break it, or play it yourself.">
 <title>Who decides?</title>
 <link rel="canonical" href="https://sheeparcadegames.com/who-decides/">
 <meta property="og:title" content="Who decides?">
-<meta property="og:description" content="The same duel in lockstep, rollback and host. Watch, break it, or play it yourself.">
+<meta property="og:description" content="The same online duel made the amateur way, the professional way, and with a host. Watch it, break it, or play it yourself.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://sheeparcadegames.com/who-decides/page/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,7 +19,7 @@
 <body>
 <header class="top">
 <a class="brand" href="https://sheeparcadegames.com/"><img src="page/mark.svg" width="34" height="34" alt="">Sheep Arcade</a>
-<nav data-label="sections"><a href="#lockstep">Lockstep</a><a href="#rollback">Rollback</a><a href="#host">Host</a><a href="#choose" data-text="chooseNav"></a><a href="#compare" data-text="compareNav"></a></nav>
+<nav data-label="sections"><a href="#amateur" data-text="amateurName"></a><a href="#pro" data-text="proName"></a><a href="#host" data-text="hostName"></a><a href="#choose" data-text="chooseNav"></a><a href="#compare" data-text="compareNav"></a></nav>
 <button id="lang" class="link" type="button"></button>
 </header>
 
@@ -29,15 +29,16 @@
 <li><b data-text="step1"></b><span data-text="step1What"></span></li>
 <li><b data-text="step2"></b><span data-text="step2What"></span></li>
 <li><b data-text="step3"></b><span data-text="step3What"></span></li>
+<li><b data-text="step4"></b><span data-text="step4What"></span></li>
 </ol>
 </div>
 
 <div class="dock">
 <label class="switch"><input id="play" type="checkbox" role="switch"><i></i><span data-text="play"></span></label>
 <fieldset id="pick" class="segments"><legend data-text="pick"></legend>
-<label><input type="radio" name="mode" value="lockstep" checked><span>Lockstep</span></label>
-<label><input type="radio" name="mode" value="rollback"><span>Rollback</span></label>
-<label><input type="radio" name="mode" value="host"><span>Host</span></label>
+<label><input type="radio" name="mode" value="amateur"><span data-text="amateurName"></span></label>
+<label><input type="radio" name="mode" value="pro" checked><span data-text="proName"></span></label>
+<label><input type="radio" name="mode" value="host"><span data-text="hostName"></span></label>
 </fieldset>
 <label class="slider" for="delay"><span data-text="delay"></span><input id="delay" type="range" min="0" max="500" step="50" value="150"><output id="delayOut" for="delay">150 ms</output></label>
 <label class="switch bug"><input id="break" type="checkbox" role="switch"><i></i><span data-text="break"></span></label>
@@ -65,6 +66,19 @@
 
 <main id="modes"></main>
 
+<section id="upgrades">
+<h2 data-text="upgradesTitle"></h2>
+<p class="lead" data-text="upgradesLead"></p>
+<ol id="pieces"></ol>
+</section>
+
+<section id="server" class="server">
+<h3 data-text="serverTitle"></h3>
+<p data-text="serverLead"></p>
+<div><h4 data-text="serverGood"></h4><ul id="serverGood"></ul></div>
+<div><h4 data-text="serverBad"></h4><ul id="serverBad"></ul></div>
+</section>
+
 <section id="choose">
 <h2 data-text="chooseTitle"></h2>
 <p class="lead" data-text="chooseLead"></p>
@@ -76,7 +90,7 @@
 <h2 data-text="compareTitle"></h2>
 <p class="lead" data-text="compareLead"></p>
 <div class="scroll"><table>
-<thead><tr><td></td><th scope="col">Lockstep</th><th scope="col">Rollback</th><th scope="col">Host</th></tr></thead>
+<thead><tr><td></td><th scope="col" data-text="amateurName"></th><th scope="col" data-text="proName"></th><th scope="col" data-text="hostName"></th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
 </section>
@@ -122,9 +136,9 @@
 <div><dt data-text="factBug"></dt><dd class="factBug"></dd></div>
 </dl>
 <div class="why">
-<article><h3 data-text="delayTitle"></h3><p class="whyDelay"></p></article>
-<article><h3 data-text="bugTitle"></h3><p class="whyBug"></p></article>
-<article class="when"><h3 data-text="whenTitle"></h3><p class="whenText"></p></article>
+<article><h3 class="delayTitle"></h3><p class="whyDelay"></p></article>
+<article><h3 class="bugTitle"></h3><p class="whyBug"></p></article>
+<article class="when"><h3 class="whenTitle"></h3><p class="whenText"></p></article>
 </div>
 </section>
 </template>

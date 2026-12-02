@@ -2,52 +2,91 @@
 
 [Jogue no navegador](https://sheeparcadegames.com/who-decides/?lang=pt)
 
-![O mesmo duelo em lockstep, rollback e host](page/preview.jpg)
+![A versão amadora do duelo, com as duas telas já mostrando vidas diferentes](page/preview.jpg)
 
 [English](README.md)
 
 Num jogo online, quem decide o que aconteceu? Aqui o mesmo duelo roda de três
-jeitos, na mesma conexão lenta, para comparar lado a lado.
+jeitos, na mesma conexão lenta, lado a lado:
 
-## Na maioria dos jogos, use um host
+1. **Amador.** Lockstep, dano sorteado com `Math.random()` e nada conferindo se os
+   dois lados continuam iguais. É como a maioria faz da primeira vez.
+2. **Profissional.** Rollback, dano sorteado com semente e um checksum em cada tecla.
+3. **Host.** A outra saída: uma máquina decide e a outra só mostra.
 
-Para a maioria dos jogos, o melhor é deixar uma máquina decidir: o PC de quem
-criou a sala ou um servidor próprio. Os outros mandam as teclas e mostram o que
-volta. Se um lado errar a conta, não importa, porque só um lado faz a conta.
+## O que o profissional tem a mais
 
-O preço é a espera. Neste exemplo, a tecla do convidado vai até o host e o
-resultado volta: com 150 ms de ida, ele vê o próprio movimento 300 ms depois.
-Jogos de verdade escondem parte disso com previsão, que aqui ainda não tem.
+Sem host, cada lado calcula a luta inteira e só as teclas viajam. O amador faz isso e
+quebra de três jeitos. O profissional resolve cada um com uma peça diferente, e
+nenhuma substitui as outras.
 
-E quem decide pode trapacear. Se isso importa no seu jogo, quem decide deve ser
-um servidor seu, não o PC de um jogador.
+| Peça | Amador | Profissional |
+| --- | --- | --- |
+| **Rollback** | Sua tecla espera a do outro chegar. | A tecla age bem antes, e os chutes errados são corrigidos. |
+| **Sorteio com semente** | Cada computador sorteia o seu dano, e as telas se separam no primeiro golpe. | Os dois lados sorteiam o mesmo dano, que continua parecendo aleatório. |
+| **Checksum** | Ninguém percebe que as telas se separaram, e cada jogador pode ver um vencedor diferente. | Se os dois lados um dia ficarem diferentes, os dois param a luta. |
 
-## Quando vale sincronizar
+### O rollback esconde o atraso
 
-Em alguns gêneros compensa todo mundo calcular o jogo inteiro:
+O lockstep segura a sua tecla por alguns ticks, para dar tempo de a outra chegar.
+Aqui são 3 ticks, 150 ms, ou a viagem inteira quando ela é maior.
 
-- **Estratégia com muitas unidades (lockstep).** Só as teclas viajam, então mil
-  unidades custam à rede o mesmo que dez.
-- **Luta (rollback).** Cada lado chuta a tecla que ainda não chegou e refaz as
-  contas se errou o chute.
+O rollback age na sua tecla mais cedo. Cada lado chuta a tecla que ainda não chegou
+e, se errou o chute, volta e refaz os ticks. A tecla ainda espera 2 ticks, 100 ms:
+esperar zero faria o adversário pular de lugar na tela, e os jogos de luta de verdade
+também seguram a tecla um pouco. Numa viagem longa ela espera mais, para nunca chutar
+mais de 2 ticks. Acima de 100 ms, o adversário desliza para o lugar certo em vez de
+pular, e a vida só cai quando as duas teclas chegaram, então nunca volta atrás.
 
-O rollback é o lockstep que chuta em vez de esperar, então o que quebra um quebra o
-outro. Mas nem todo jogo de lockstep pode virar rollback: refazer o passado é rodar
-vários ticks no tempo de um, e mil unidades pesam demais para isso.
+O rollback corrige chute errado, não conta errada. Se os dois lados calculam o mesmo
+tick de jeitos diferentes, as teclas estavam certas e não há o que refazer.
 
-Lockstep puro não remove o atraso: ele segura a sua tecla por alguns ticks, para
-dar tempo de a outra chegar. Aqui são 3 ticks, 150 ms, ou a viagem inteira quando
-ela é maior. Se uma tecla demora mais do que isso, os dois param e esperam. Quem
-esconde o atraso é o rollback.
+### A semente deixa a conta igual
 
-O rollback às vezes erra o chute, e dá para fazer isso aparecer menos. Aqui a sua
-tecla é segurada por 2 ticks, então numa viagem de até 100 ms não há o que chutar, e
-por mais ticks quando a viagem passa de 200 ms, para nunca chutar mais de 2.
-Acima de 100 ms, o adversário desliza para o lugar certo em vez de pular, e a vida só
-cai quando as duas teclas chegaram, então nunca volta atrás.
+Os dois lados têm que chegar exatamente no mesmo resultado. Um `Math.random()` dá um
+número diferente em cada computador, e as telas se separam. Um relógio, ou um número
+quebrado que arredonda diferente em outra máquina, faz o mesmo.
 
-E os dois lados têm que chegar exatamente no mesmo resultado. Um `Math.random()`
-no lugar errado separa as telas, e elas não voltam a se encontrar sozinhas.
+O dano continua parecendo aleatório, mas vem de uma semente: os dois lados começam do
+mesmo número e usam a mesma fórmula, então sorteiam a mesma sequência. Veja
+`nextSeed` em [`src/game.js`](src/game.js).
+
+### O checksum pega o que escapar
+
+Cada tecla também leva um checksum, um número curto que resume o jogo no último tick
+sem chute. Cada lado compara com o seu. Se não batem, nenhum lado tem como saber qual
+está certo, então os dois param a luta, como fazem StarCraft e Age of Empires.
+Enquanto o jogo é testado, é isso que encontra um `Math.random()` escondido no código.
+
+### Lockstep é amador?
+
+Não. StarCraft e Age of Empires usam lockstep. O que deixa a primeira versão amadora é
+o `Math.random()` e a falta de checksum. Lockstep com semente e checksum é uma escolha
+profissional para jogos de estratégia com muitas unidades: só as teclas viajam, então
+mil unidades custam à rede o mesmo que dez, e refazer o passado com mil unidades, como
+o rollback faz, pesaria demais.
+
+## Ou deixe um host ou servidor decidir
+
+Nenhuma das três é necessária se só uma máquina calcula o jogo: o PC de quem criou a
+sala ou um servidor seu. Os outros mandam as teclas e mostram o que volta. É o que a
+maioria dos jogos online faz e, se o seu jogo não é de luta, é o caminho mais simples.
+
+Vantagens:
+
+- Mais simples de escrever: só um lado calcula, então um `Math.random()` não faz mal.
+- Nada se separa, então não há semente, checksum nem rollback para acertar.
+- Funciona com qualquer número de jogadores e qualquer tamanho de jogo.
+- Com um servidor seu, os jogadores não conseguem mudar o resultado.
+
+Desvantagens:
+
+- Quem não é o host espera a ida e a volta a cada tecla. Com 150 ms de ida, o
+  convidado vê o próprio movimento 300 ms depois. Jogos de verdade escondem parte
+  disso com previsão, que aqui não tem.
+- Se o host é o PC de um jogador, esse jogador leva vantagem e pode trapacear.
+- Um servidor seu custa dinheiro todo mês, e o jogo depende de ele ficar no ar.
+- Viaja o resultado, não só teclas, então a conexão carrega mais.
 
 ## Veja acontecer
 
@@ -55,21 +94,25 @@ no lugar errado separa as telas, e elas não voltam a se encontrar sozinhas.
 python -m http.server 8000
 ```
 
-Abra `http://localhost:8000` e clique em **Plantar o erro**. O botão faz um dos
-lados escolher o dano com `Math.random()`. Com lockstep e rollback, as telas
-se separam. Com host, elas continuam iguais. Depois arraste o atraso até 500 ms.
+Abra `http://localhost:8000`. As telas do amador se separam sozinhas no primeiro
+golpe, e as do profissional nunca. Clique em **Plantar o erro** e um lado do
+profissional volta a usar `Math.random()`: o checksum pega e para a luta. O host nem
+percebe. Depois arraste o atraso até 500 ms e compare quando a sua tecla age.
 
 Ligue **Jogar eu mesmo** para enfrentar um bot: `A` e `D` ou as setinhas andam, `Espaço`
-ou clique ataca. Você escolhe lockstep, rollback ou host e, no host, qual dos lados ser.
+ou clique ataca. Você escolhe a versão e, no host, qual dos lados ser.
 
 ## O código
 
 | Arquivo | O que faz |
 | --- | --- |
-| [`src/game.js`](src/game.js) | O duelo. Recebe um estado e duas jogadas, devolve o próximo estado. |
+| [`src/game.js`](src/game.js) | O duelo. Recebe um estado e duas jogadas, devolve o próximo estado. Sorteia com semente. |
 | [`src/link.js`](src/link.js) | Uma conexão de mentira, com atraso. |
 | [`src/lockstep.js`](src/lockstep.js) | Os dois calculam e esperam um pelo outro. |
 | [`src/rollback.js`](src/rollback.js) | Os dois calculam, chutam e refazem. |
+| [`src/checksum.js`](src/checksum.js) | Resume um estado e compara os dois lados. |
+| [`src/amateur.js`](src/amateur.js) | Lockstep com `Math.random()` e sem checksum. |
+| [`src/pro.js`](src/pro.js) | Rollback com a semente e o checksum. |
 | [`src/host.js`](src/host.js) | O host decide. |
 
 Os testes precisam só do Node:
